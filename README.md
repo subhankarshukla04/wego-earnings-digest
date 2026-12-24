@@ -1,100 +1,52 @@
 # Wego Earnings Digest
 
-Quarterly competitive-intelligence pipeline for Wego Strategy & Planning. Extracts MENA / India / SEA / AI-distribution / capital-flow signal from public earnings calls of five named competitors and synthesises a one-page-per-company strategic brief with explicit "implication for Wego" lines.
+Travel companies say a lot on their earnings calls, and most of it doesn't matter to a competitor. This reads the call transcripts and writes a short brief on each company, where every point has the exact quote, who said it, and one line on what it means for Wego.
 
-## What's in this repo
+I made it for my interview for a NOC role at Wego.
 
-```
-raw/                  # downloaded earnings transcripts (gitignored)
-  bkng_2026Q1.txt     # Booking Holdings (Apr 28, 2026) — fully captured
-  expe_2025Q4.txt     # Expedia Group (Feb 12, 2026) — captured
-  mmyt_2026Q3.txt     # MakeMyTrip (Jan 21, 2026) — captured
-  trip_2025Q4.txt     # Tripadvisor (Feb 12, 2026) — captured (partial verbatim)
-  tcom_2025Q4.PENDING.md  # Trip.com — manual paste required (copyright filter blocked WebFetch)
+To just read the result, open [`Wego_Earnings_Digest_2026Q1.pdf`](./Wego_Earnings_Digest_2026Q1.pdf).
 
-scripts/
-  config.py           # company list, paths, model
-  llm.py              # OpenRouter wrapper with retry
-  extract.py          # transcript → JSONL of Wego-relevant passages
-  synthesize.py       # passages → per-company markdown brief
-  compose.py          # stitch all + auto-generate exec summary
+## Companies in it
 
-prompts/
-  extract.md          # what to extract and how
-  synthesize.md       # how to write Wego-implication bullets
+| Company | Quarter | Call date |
+|---|---|---|
+| Booking Holdings | Q1 2026 | 28 April 2026 |
+| Expedia | Q4 2025 | 12 February 2026 |
+| MakeMyTrip | Q3 FY2026 | 21 January 2026 |
+| Tripadvisor | Q4 2025 | 12 February 2026 (only part of the call is word for word) |
+| Trip.com | Q4 2025 | Not done. I didn't have the transcript. |
 
-transcripts/          # gitignored — extraction output
-output/               # gitignored — synthesis + final digest
-```
+## How it works
 
-## Companies in scope (Q1 2026 cycle)
+1. `extract` reads a transcript and pulls out the quotes that matter, with the speaker.
+2. `synthesize` turns those quotes into a brief for one company.
+3. `compose` joins the briefs and writes a five-point summary on top.
 
-| Slug | Company | Quarter used | Why it matters for Wego |
-|---|---|---|---|
-| `bkng` | Booking Holdings | Q1 2026 (Apr 28) | Largest OTA globally; just cut FY guidance on Iran-war disruption; 2pp MENA hit |
-| `expe` | Expedia Group | Q4 2025 (Feb 12) | Direct meta-distribution rival; agentic-browser commentary; OpenAI/Google AI partner |
-| `tcom` | Trip.com Group | Q4 2025 (Feb 25) | APAC dominance; closest scale comp in Asia |
-| `mmyt` | MakeMyTrip | Q3 FY2026 (Jan 21) | India outbound competitor; same GCC↔India corridor |
-| `trip` | Tripadvisor | Q4 2025 (Feb 12) | Meta + reviews; AI-confidence-gap framing |
+A model does the reading and writing through OpenRouter, so check a quote against the transcript before you use it anywhere.
 
-Note on quarters: only BKNG Q1 2026 is currently released. Others use the most recent available call (Q4 2025 / Q3 FY2026). Once TRIP, EXPE, TCOM, and MMYT publish their Q1 2026 results in May–Jun 2026, drop the new transcripts into `raw/` and rerun the pipeline.
-
-## How to run
-
-### One-time setup
+## Run it
 
 ```bash
-cd ~/Desktop/wego-earnings-digest
-make install                          # creates venv, installs python-dotenv
-cp .env.example .env
-# Edit .env and set OPENROUTER_API_KEY=sk-or-v1-... (real key)
+git clone https://github.com/subhankarshukla04/wego-earnings-digest.git
+cd wego-earnings-digest
+make install
+cp .env.example .env    # put your OpenRouter key in here
+make synthesize
+make compose            # writes output/digest_2026Q1.md
 ```
 
-### Add the missing TCOM transcript
+This works from the quotes already saved in `transcripts/`. The full transcripts aren't in the repo, so to run `make extract` (or `make digest`, which does all three steps) you first have to add the text files yourself. `raw/README.md` says which ones.
+
+There's also a small website that shows the briefs:
 
 ```bash
-# Open https://www.investing.com/news/transcripts/earnings-call-transcript-tripcom-q4-2025-beats-forecasts-stock-dips-93CH-4526362
-# Select all, copy, paste into raw/tcom_2025Q4.txt
-# Then delete tcom_2025Q4.PENDING.md
+.venv/bin/pip install flask markdown
+.venv/bin/python web/app.py    # http://127.0.0.1:5057
 ```
 
-### Run the pipeline
+## Where things are
 
-```bash
-make digest
-# → output/digest_2026Q1.md
-```
-
-Or step by step:
-
-```bash
-make extract       # all 5 (or 4) companies → transcripts/*.jsonl
-make synthesize    # → output/<slug>_<quarter>.md
-make compose       # → output/digest_2026Q1.md
-```
-
-Or one company at a time (useful for prompt iteration):
-
-```bash
-.venv/bin/python -m scripts.extract bkng
-.venv/bin/python -m scripts.synthesize bkng
-```
-
-## Output
-
-The final `output/digest_2026Q1.md` contains:
-
-1. A 5-bullet executive summary (auto-generated, cross-cutting signal across all calls)
-2. One markdown section per company with:
-   - Header: ticker, quarter, italic one-line stance summary
-   - 6–10 strategic bullets, each: verbatim quote + speaker + Wego implication line
-
-## Cost & cadence
-
-- Per-run cost: ~$0.30–0.80 in OpenRouter credits (5 transcripts × 2 LLM passes + 1 compose pass with Sonnet)
-- Quarterly cadence: drop in new transcripts, run `make digest`, edit output by hand if needed, share with Strategy
-- Wall time: ~5 minutes of compute
-
-## Built by
-
-Subhankar Shukla — interview deliverable for Wego NOC role.
+- `scripts/`: the three steps, plus a check that reviews a brief and fixes weak points
+- `prompts/`: what the model is told at each step
+- `transcripts/`: the quotes pulled from each call
+- `output/`: the finished briefs
